@@ -1,6 +1,6 @@
 # Nexora Pay
 
-A simple USDC payment app for Arc Testnet. Connect a wallet, see your live USDC balance, send USDC to any address, and receive it with a QR code. Your transaction history comes straight from the chain.
+A simple USDC payment app for Arc Testnet. Connect a wallet, see your live USDC balance, send USDC to any address, and receive it with a QR code. Merchants can create a fixed-amount payment request as a QR code or link, and customers pay it in one review step. Your transaction history comes straight from the chain.
 
 Built with [Arc Studio](https://studio.arc.io)
 

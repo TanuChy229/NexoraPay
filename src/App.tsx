@@ -1,20 +1,29 @@
 import { useState } from 'react'
 import { useAccount } from 'wagmi'
 import { useModal } from 'connectkit'
+import { Store } from 'lucide-react'
 import Header from '@/components/Header'
 import BalanceCard from '@/components/BalanceCard'
 import ActionButtons from '@/components/ActionButtons'
 import History from '@/components/History'
 import SendSheet from '@/components/SendSheet'
 import ReceiveSheet from '@/components/ReceiveSheet'
+import MerchantSheet from '@/components/MerchantSheet'
 import { walletConnectEnabled } from '@/config'
+import { parsePayRequest } from '@/lib/merchant'
+import { formatDisplay } from '@/lib/format'
+import { Amount } from '@/onchain-money'
+import { USDC_DECIMALS, shortAddress } from '@/lib/arc'
 
-type Panel = 'send' | 'receive' | null
+type Panel = 'send' | 'receive' | 'merchant' | 'pay' | null
 
 export default function App() {
   const { isConnected } = useAccount()
   const { setOpen } = useModal()
-  const [panel, setPanel] = useState<Panel>(null)
+
+  // A merchant payment link opens the app with ?pay=<merchant>&amt=<usdc>&ref=<note>.
+  const [payRequest] = useState(() => parsePayRequest(window.location.search))
+  const [panel, setPanel] = useState<Panel>(payRequest ? 'pay' : null)
 
   const openPanel = (next: Exclude<Panel, null>) => {
     if (!isConnected) {
@@ -23,6 +32,15 @@ export default function App() {
     }
     setPanel(next)
   }
+
+  const close = () => {
+    if (panel === 'pay' && window.location.search) {
+      window.history.replaceState(null, '', window.location.pathname)
+    }
+    setPanel(null)
+  }
+
+  const payPending = Boolean(payRequest) && panel === 'pay' && !isConnected
 
   return (
     <div className="relative min-h-dvh overflow-x-hidden">
@@ -36,8 +54,39 @@ export default function App() {
 
       <main className="relative mx-auto flex w-full max-w-md flex-col gap-5 px-4 pb-24 pt-6">
         <Header />
+
+        {payRequest && payPending && (
+          <section
+            className="flex items-center gap-3 rounded-3xl p-4"
+            style={{ background: 'linear-gradient(135deg, rgba(139,92,246,0.25), rgba(192,38,211,0.18))', border: '1px solid rgba(192,132,252,0.35)' }}
+          >
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
+              <Store className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold tabular-nums">
+                Pay {formatDisplay(Amount.parse(payRequest.amount, USDC_DECIMALS))} USDC
+              </div>
+              <div className="mono truncate text-xs" style={{ color: 'var(--muted)' }}>
+                to {shortAddress(payRequest.recipient)}
+                {payRequest.note ? ` · ${payRequest.note}` : ''}
+              </div>
+            </div>
+            <button
+              onClick={() => setOpen(true)}
+              className="min-h-11 shrink-0 rounded-full bg-white px-4 text-sm font-semibold text-[#0b1030] transition hover:scale-[1.03]"
+            >
+              Connect to pay
+            </button>
+          </section>
+        )}
+
         <BalanceCard />
-        <ActionButtons onSend={() => openPanel('send')} onReceive={() => openPanel('receive')} />
+        <ActionButtons
+          onSend={() => openPanel('send')}
+          onReceive={() => openPanel('receive')}
+          onMerchant={() => openPanel('merchant')}
+        />
         <History />
         {!walletConnectEnabled && (
           <p className="text-center text-xs text-pretty" style={{ color: 'var(--subtle)' }}>
@@ -46,8 +95,10 @@ export default function App() {
         )}
       </main>
 
-      <SendSheet open={panel === 'send'} onClose={() => setPanel(null)} />
-      <ReceiveSheet open={panel === 'receive'} onClose={() => setPanel(null)} />
+      <SendSheet open={panel === 'send'} onClose={close} />
+      {payRequest && <SendSheet open={panel === 'pay' && isConnected} onClose={close} prefill={payRequest} />}
+      <ReceiveSheet open={panel === 'receive'} onClose={close} />
+      <MerchantSheet open={panel === 'merchant'} onClose={close} />
     </div>
   )
 }

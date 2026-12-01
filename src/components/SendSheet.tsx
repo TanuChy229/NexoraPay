@@ -17,26 +17,31 @@ import {
   txUrl,
 } from '@/lib/arc'
 import { formatDisplay } from '@/lib/format'
+import type { PayRequest } from '@/lib/merchant'
 
 const ACCENT = 'linear-gradient(90deg, #3b82f6, #6366f1)'
+const MERCHANT_ACCENT = 'linear-gradient(90deg, #8b5cf6, #d946ef)'
 
 type Step = 'form' | 'review' | 'status'
 
 interface SendSheetProps {
   open: boolean
   onClose: () => void
+  /** Merchant payment request: recipient and amount are fixed. */
+  prefill?: PayRequest
 }
 
-export default function SendSheet({ open, onClose }: SendSheetProps) {
+export default function SendSheet({ open, onClose, prefill }: SendSheetProps) {
   const { address, chainId } = useAccount()
   const { switchChain, isPending: switching } = useSwitchChain()
   const { amount: balance } = useUsdcBalance()
   const queryClient = useQueryClient()
 
   const [step, setStep] = useState<Step>('form')
-  const [recipient, setRecipient] = useState('')
-  const [amountText, setAmountText] = useState('')
-  const [touched, setTouched] = useState({ recipient: false, amount: false })
+  const [recipient, setRecipient] = useState(prefill?.recipient ?? '')
+  const [amountText, setAmountText] = useState(prefill?.amount ?? '')
+  const [touched, setTouched] = useState({ recipient: Boolean(prefill), amount: Boolean(prefill) })
+  const locked = Boolean(prefill)
   const [sendError, setSendError] = useState<string | null>(null)
 
   const { writeContract, data: hash, isPending: awaitingWallet, reset } = useWriteContract()
@@ -79,11 +84,11 @@ export default function SendSheet({ open, onClose }: SendSheetProps) {
   const resetAll = useCallback(() => {
     reset()
     setStep('form')
-    setRecipient('')
-    setAmountText('')
-    setTouched({ recipient: false, amount: false })
+    setRecipient(prefill?.recipient ?? '')
+    setAmountText(prefill?.amount ?? '')
+    setTouched({ recipient: Boolean(prefill), amount: Boolean(prefill) })
     setSendError(null)
-  }, [reset])
+  }, [reset, prefill])
 
   const handleClose = useCallback(() => {
     // An in-flight wallet prompt cannot be cancelled from here; keep the state until it resolves.
@@ -134,12 +139,19 @@ export default function SendSheet({ open, onClose }: SendSheetProps) {
   const receiptFailed = receipt.isError
 
   return (
-    <Sheet open={open} title="Send USDC" accent={ACCENT} onClose={handleClose}>
+    <Sheet open={open} title={locked ? 'Pay merchant' : 'Send USDC'} accent={locked ? MERCHANT_ACCENT : ACCENT} onClose={handleClose}>
       {step === 'form' && (
         <div className="space-y-4">
-          <Field label="Recipient address" error={touched.recipient ? recipientCheck.error : null}>
+          {prefill?.note && (
+            <div className="rounded-2xl p-3 text-sm glass-inner">
+              <span style={{ color: 'var(--muted)' }}>For: </span>
+              <span className="font-medium">{prefill.note}</span>
+            </div>
+          )}
+          <Field label={locked ? 'Merchant address' : 'Recipient address'} error={touched.recipient ? recipientCheck.error : null}>
             <input
               value={recipient}
+              readOnly={locked}
               onChange={(e) => setRecipient(e.target.value)}
               onBlur={() => setTouched((t) => ({ ...t, recipient: true }))}
               placeholder="0x…"
@@ -154,6 +166,7 @@ export default function SendSheet({ open, onClose }: SendSheetProps) {
             <div className="flex items-baseline gap-2">
               <input
                 inputMode="decimal"
+                readOnly={locked}
                 value={amountText}
                 onChange={(e) => {
                   const v = e.target.value.replace(/,/g, '.')
@@ -203,9 +216,10 @@ export default function SendSheet({ open, onClose }: SendSheetProps) {
           </div>
 
           <div className="space-y-3 rounded-2xl p-4 text-sm glass-inner">
-            <Row label="To">
+            <Row label={locked ? 'Merchant' : 'To'}>
               <span className="mono break-all text-right text-xs">{recipientCheck.value}</span>
             </Row>
+            {prefill?.note && <Row label="For">{prefill.note}</Row>}
             <Row label="Network">Arc Testnet</Row>
             <Row label="Network fee">Paid in USDC, shown in your wallet</Row>
           </div>
@@ -222,7 +236,7 @@ export default function SendSheet({ open, onClose }: SendSheetProps) {
             </PrimaryButton>
           ) : (
             <PrimaryButton onClick={submit} color="linear-gradient(135deg, #3b82f6, #6366f1)">
-              Confirm and send
+              {locked ? 'Confirm and pay' : 'Confirm and send'}
             </PrimaryButton>
           )}
           <button

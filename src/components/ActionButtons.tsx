@@ -1,12 +1,13 @@
 import { motion } from 'framer-motion'
-import { ArrowDownLeft, ArrowUpRight } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Store } from 'lucide-react'
 
 interface ActionButtonsProps {
   onSend: () => void
   onReceive: () => void
+  onMerchant: () => void
 }
 
-export default function ActionButtons({ onSend, onReceive }: ActionButtonsProps) {
+export default function ActionButtons({ onSend, onReceive, onMerchant }: ActionButtonsProps) {
   return (
     <div className="grid grid-cols-2 gap-4">
       <ActionButton
@@ -25,6 +26,15 @@ export default function ActionButtons({ onSend, onReceive }: ActionButtonsProps)
         icon={<ArrowDownLeft className="size-6" />}
         onClick={onReceive}
       />
+      <ActionButton
+        wide
+        label="Merchant"
+        hint="Request a payment by QR or link"
+        gradient="linear-gradient(145deg, #8b5cf6, #c026d3)"
+        glow="rgba(168,85,247,0.42)"
+        icon={<Store className="size-6" />}
+        onClick={onMerchant}
+      />
     </div>
   )
 }
@@ -36,7 +46,9 @@ function ActionButton({
   glow,
   icon,
   onClick,
+  wide,
 }: {
+  wide?: boolean
   label: string
   hint: string
   gradient: string
@@ -50,7 +62,9 @@ function ActionButton({
       whileHover={{ y: -4, scale: 1.02, boxShadow: `0 20px 44px ${glow}` }}
       whileTap={{ scale: 0.97 }}
       transition={{ type: 'spring', stiffness: 400, damping: 26 }}
-      className="group relative flex min-h-[140px] flex-col justify-between overflow-hidden rounded-3xl p-5 text-left text-white"
+      className={`group relative flex overflow-hidden rounded-3xl p-5 text-left text-white ${
+        wide ? 'col-span-2 min-h-[88px] flex-row items-center gap-4' : 'min-h-[140px] flex-col justify-between'
+      }`}
       style={{ background: gradient, boxShadow: `0 12px 30px ${glow}`, border: '1px solid rgba(255,255,255,0.18)' }}
     >
       <div
